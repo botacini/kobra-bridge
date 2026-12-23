@@ -3609,8 +3609,11 @@ class KobraXBridge:
         if not result or result.get("code") != 200:
             return self._json_cors({"error": "printer unreachable or query failed"}, status=502)
         records = (result.get("data") or {}).get("records") or []
-        files = [r for r in records if not r.get("is_dir")]
-        return self._json_cors({"result": files})
+        # Keep directories in the response. The printer reports entries such
+        # as test_model with is_dir=true; filtering them here made folders
+        # on internal storage invisible in the web browser.
+        entries = [r for r in records if isinstance(r, dict) and r.get("filename")]
+        return self._json_cors({"result": entries})
 
     async def handle_kx_printer_file_start(self, request):
         """Start an existing root-level printer file without uploading it again."""
