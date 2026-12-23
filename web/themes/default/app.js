@@ -3560,6 +3560,8 @@ function renderPrinterFiles(){
   var sort=(document.getElementById('printer-store-sort')||{value:'date_desc'}).value;
   var files=printerFiles.filter(function(f){return !q||f.filename.toLowerCase().indexOf(q)>=0;});
   files.sort(function(a,b){
+    // Keep directories ahead of G-code files in every sort mode.
+    if(!!a.is_dir!==!!b.is_dir)return a.is_dir?-1:1;
     if(sort==='name_asc')return a.filename.localeCompare(b.filename);
     if(sort==='size_desc')return Number(b.size||0)-Number(a.size||0);
     return Number(b.timestamp||0)-Number(a.timestamp||0);
@@ -3582,6 +3584,17 @@ function renderPrinterFiles(){
   }
   empty.style.display='none';
   grid.innerHTML=files.map(function(f,idx){
+    // Directories are shown as folders and do not expose G-code actions.
+    if(f.is_dir){
+      return '<div class="kxfile">'+
+        '<div class="kxfile-thumb"><span class="kxfile-ph" style="font-size:34px">📁</span>'+
+          '<span class="kxfile-tag"><i class="kxkey here"></i>Folder</span></div>'+
+        '<div class="kxfile-body">'+
+          '<div class="kxfile-name" title="'+_kxEsc(f.filename)+'">'+_kxEsc(f.filename)+'</div>'+
+          '<div class="kxfile-meta"><span>Directory</span></div>'+
+        '</div>'+
+      '</div>';
+    }
     // Escape for the JS string literal first, then for the HTML attribute it
     // sits inside. Quote-only escaping let a `"` in a printer-side filename
     // close the attribute and inject an event handler.
@@ -3667,7 +3680,7 @@ function _printerFilesUpdateSelectBar(){
   var countEl=document.getElementById('printer-store-selected-count');
   var delBtn=document.getElementById('printer-store-delete-selected-btn');
   if(!selectAll||!countEl||!delBtn)return;
-  var allNames=printerFiles.map(function(f){return f.filename;});
+  var allNames=printerFiles.filter(function(f){return !f.is_dir;}).map(function(f){return f.filename;});
   var selected=allNames.filter(function(n){return _printerFilesSelected[n];});
   var n=selected.length;
   selectAll.checked=n>0&&n===allNames.length;
@@ -3689,7 +3702,7 @@ function printerFileToggleSelect(filename){
 
 function printerFileToggleSelectAll(checked){
   _printerFilesSelected={};
-  if(checked)printerFiles.forEach(function(f){_printerFilesSelected[f.filename]=true;});
+  if(checked)printerFiles.filter(function(f){return !f.is_dir;}).forEach(function(f){_printerFilesSelected[f.filename]=true;});
   renderPrinterFiles();
 }
 
